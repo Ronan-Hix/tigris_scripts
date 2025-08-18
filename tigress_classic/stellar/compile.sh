@@ -2,7 +2,7 @@
 # tigress-classic compilation script works for stellar and tiger3
 #   alias for module_icpx an module_gcc should be in .bashrc,
 #   otherwise uncomment the following
-source ~/.bashrc
+source ~/.bash_profile
 set -e
 
 CC=$1

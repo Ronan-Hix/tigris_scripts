@@ -147,7 +147,7 @@ rseed     = 10
 <feedback>
 ischeme       = Classic     # injection scheme
 pop_synth     = SB99     # population synthesis scheme
-M_inj         = 1000                # Total injected mass (gas+star) in Msun
+M_inj         = 50                # Total injected mass (gas+star) in Msun
 E_inj         = 1.0                # Energy injected in units of 10^51 ergs
 M_ej          = 10                 # Ejecta mass (star) in Msun
 fe_CR         = 0.1               # energy fraction in CR
