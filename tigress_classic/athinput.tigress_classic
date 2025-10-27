@@ -14,7 +14,7 @@ dcycle    = 0
 
 <output2>
 file_type   = hdf5      # Binary data dump
-variable    = prim,uov  # variables to be output
+variable    = prim      # variables to be output
 dt          = 1         # time increment between outputs
 dcycle      = 0
 ghost_zones = false
@@ -38,6 +38,14 @@ dcycle    = 0
 file_type = zprof      # zprof data dump
 dt        = 1          # time increment between outputs
 dcycle    = 0
+
+<output7>
+file_type   = hdf5      # Binary data dump
+variable    = uov       # variables to be output
+dt          = 10        # time increment between outputs
+dcycle      = 0
+ghost_zones = false
+
 
 <time>
 cfl_number       = 0.3    # The Courant, Friedrichs, & Lewy (CFL) Number
@@ -106,7 +114,7 @@ coolftn_file  = tigress_coolftn.txt
 
 cfl_cool      = 2.0       # min dt_hydro/dt_cool
 cfl_cool_sub  = 0.1       # dt_sub/dt_cool (must be less than 1)
-T_floor       = 10        # temperature floor
+T_floor       = 3         # temperature floor
 T_max         = 5e9       # temperature ceiling
 ceiling       = true
 
@@ -129,6 +137,9 @@ t_return = 5
 dt_return = 1
 t_duration = 10
 return_to_warm = true
+type_ia_sn = false
+A_Ia = 4.4e-2
+B_Ia = 0.0
 
 <particle2>
 type      = none
@@ -146,6 +157,7 @@ E_inj         = 1.0                # Energy injected in units of 10^51 ergs
 M_ej          = 10                 # Ejecta mass (star) in Msun
 fe_CR         = 0.1               # energy fraction in CR
 tdec_scr      = 0.04              # decay time of CR scalar in Myr
+tdec_rt       = 10
 iSN           = 1        # turn on supernovae
 iFUV          = 1
 pop_synth_file = Z014_GenevaV00.txt
@@ -156,6 +168,7 @@ iredist       = false    # redistribute if momentum feedback?
 write_rprof   = false
 vmax          = 5000     # maximum velocity by the feedback injection
 tdec_rt       = 10       # Decay time for Mass return scalar
+fbinary       = 0.0
 
 <cr>
 vmax                 = 2e9
@@ -171,6 +184,7 @@ self_consistent_flag = 1
 valfven_flag         = 1
 obs_spectrum_flag    = 1
 postprocess_flag     = 0
+coll_ion_flag        = 1
 
 ecfloor              = 1e-20
 sigma                = 1e-25
