@@ -51,8 +51,25 @@ elif [ "$MACHINE" == "anvil" ]; then
     module load fftw
     module load hdf5
     HDF5DIR="$RCAC_HDF5_ROOT"
-    CFLAG="-fopenmp-simd -fwhole-program -flto=auto -ffast-math -march=znver3 -fprefetch-loop-arrays"
-    CFLAG_OPTIONS="--cflag=${CFLAG}"
+    CC="g++-simd"
+    CFLAG_OPTIONS="--cxx=$CC"
+    HDF5_LIB="${HDF5DIR}/lib64"
+    HDF5_INC="${HDF5DIR}/include"
+    PATH_OPTIONS="--lib_path=${HDF5_LIB} --include=${HDF5_INC}"
+elif [ "$MACHINE" == "nasa_athena" ]; then
+    module purge
+    module load PrgEnv-cray cray-pals cray-libpals craype-x86-turin perftools-base cray-hdf5-parallel cray-fftw
+    #CFLAGS="-flto -fopenmp-simd -march=znver5 -Wno-pass-failed -h std=c++11 -h aggress -h vector3 -hfp3"
+    #module switch PrgEnv-cray PrgEnv-intel
+    #module switch intel/latest intel/2025.3
+    #CFLAGS="-march=znver5"
+    #CC="icpx"
+    module switch PrgEnv-cray PrgEnv-gnu
+    CFLAGS="-Wno-alloc-size-larger-than"
+    CC="g++-simd"
+    CFLAG_OPTIONS="--cxx=$CC"
+    #module switch PrgEnv-cray PrgEnv-aocc
+    PATH_OPTIONS="--hdf5_path=${HDF5_ROOT} --fftw_path=${FFTW_ROOT}"
 else
     module purge
     CC="g++"
@@ -90,10 +107,6 @@ else
     DEBUG_OPTION=""
 fi
 
-HDF5_LIB="${HDF5DIR}/lib64"
-HDF5_INC="${HDF5DIR}/include"
-PATH_OPTIONS="--lib_path=${HDF5_LIB} --include=${HDF5_INC}"
-
 if [ "$FLUX" == "lhll" ]; then
     PHYSICS="${PHYSICS}_lhll"
 fi
@@ -105,7 +118,8 @@ cd "$BUILDDIR"
 
 if [ "$BUILD_OPTION" != "2" ]; then
     echo -e  "${GREEN}Configuring Athena++ in $BUILDDIR.. for $PHYSICS${NC}"
-    ./configure.py --prob="$PROB" $DEBUG_OPTION --nghost=4 -fft -fb --grav=blockfft -mpi -hdf5 $PHY_OPTIONS $PATH_OPTIONS $CFLAG_OPTIONS
+    echo -e  "${GREEN}./configure.py --prob="$PROB" $DEBUG_OPTION --nghost=4 -fft -fb --grav=blockfft -mpi -hdf5 $PHY_OPTIONS $PATH_OPTIONS $CFLAG_OPTIONS${NC}"
+    ./configure.py --prob="$PROB" $DEBUG_OPTION --nghost=4 -fft -fb --grav=blockfft -mpi -hdf5 $PHY_OPTIONS $PATH_OPTIONS $CFLAG_OPTIONS --cflag="$CFLAGS"
 
     make clean
 fi
