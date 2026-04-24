@@ -10,7 +10,7 @@
 #SBATCH --error=tigress-%j.out
 
 # check if the second argument is provided
-usage="Usage: $0 <start_flag> <vmax=2> <b0=1> <RSTNUM=final> <MHDBC=diode> <CRBC=lngrad_out> <compiler>"
+usage="Usage: $0 <start_flag=-r or -i> <vmax=2> <b0=1> <RSTNUM=final> <MHDBC=diode> <CRBC=lngrad_out> <compiler>"
 
 STARTFLAG=${1:-}
 
@@ -22,7 +22,8 @@ CRBC=${6:-lngrad_out}
 CC=${7:-icpx}
 
 # Validate required arguments
-[[ -z "$STARTFLAG" ]] && echo "$usage" && exit 1
+valid_flag="-i -r"
+[[ -z "$STARTFLAG" || ! $valid_flag =~ $STARTFLAG ]] && echo "$usage" && exit 1
 
 # Validate boundary condition arguments
 valid_bc="diode lngrad lngrad_out lingrad lingrad_out"
@@ -42,7 +43,7 @@ fi
 # Set gravity solve flag based on CR subcycle
 selfg_dt=$([[ "$crsubcycle" == "true" ]] && echo false || echo true)
 
-echo "submitting a job: $0 $CC $STARTFLAG $vmax $b0 $MHDBC $CRBC"
+echo "submitting a job: $0 $STARTFLAG $vmax $b0 $RSTNUM $MHDBC $CRBC $CC"
 
 fgas=0.7
 
@@ -70,7 +71,7 @@ medres_normal="mesh/nx1=128 mesh/nx2=128 mesh/nx3=1024 mesh/x3min=-4096 mesh/x3m
 params="job/problem_id=$PID time/tlim=500 $medres_normal cooling/coolftn_file=$COOL_TBL feedback/pop_synth_file=$POPSYNTH_TBL orbital_advection/Omega0=0.0"
 periodic="mesh/ix1_bc=periodic mesh/ox1_bc=periodic"
 extra_params="perturbation/rseed=1 particle1/fgas=$fgas particle1/r_return=100 gravity/solve_grav_hyperbolic_dt=true hydro/dfloor=1.e-6 hydro/pfloor=1.e-6 mesh/mhd_outflow_bc=$MHDBC mesh/cr_outflow_bc=$CRBC output2/dt=1 output3/dt=1 $periodic"
-extra_params2="cr/vmax=${vmax}e9 problem/beta0=${b0}"
+extra_params2="cr/vmax=${vmax}e9 problem/beta0=${b0} cr/ecfloor=1.e-18"
 
 # Print the run directory
 echo $RUNDIR
@@ -95,20 +96,31 @@ echo $params $extra_params $extra_params2
 # Enable pipefail option for better error handling
 set -o pipefail
 
+if [ ! -f "$EXE" ]; then
+    cp -p ${SCRIPTDIR}/$EXE .
+fi
+if [ ! -f "$COOL_TBL" ]; then
+    cp -p "$TBLDIR/$COOL_TBL" .
+fi
+if [ ! -f "$POPSYNTH_TBL" ]; then
+    cp -p "$TBLDIR/$POPSYNTH_TBL" .
+fi
+
 # Define the restart input file
 RSTINPUT=$PID.$RSTNUM.rst
-if [ ! -f $RSTINPUT ]; then
+if [[ ! -f "$RSTINPUT" && "$STARTFLAG" == "-i" ]]; then
     echo "Starting fresh"
-    cp $0 ./$SCRIPT
-    cp ${SCRIPTDIR}/$EXE .
-    cp ${SCRIPTDIR}/../$INPUT .
-    cp $TBLDIR/$COOL_TBL .
-    cp $TBLDIR/$POPSYNTH_TBL .
+    cp -p $0 ./$SCRIPT
+    cp -p ${SCRIPTDIR}/../$INPUT .
     srun $EXE -i $INPUT -t 47:30:00 $params $extra_params $extra_params2 1> "$RUNDIR/out.txt" 2> "$RUNDIR/err.txt"
 else
     echo "Restarting from $RSTINPUT"
     rstnum=`ls out.*.txt | wc -l`
-    srun $EXE -r $RSTINPUT -t 47:30:00 time/tlim=700 1> "$RUNDIR/out.r${rstnum}.txt" 2> "$RUNDIR/err.r${rstnum}.txt"
+    if [[ $RSTNUM == "final" ]]; then
+        srun $EXE -r $RSTINPUT -t 47:30:00 1> "$RUNDIR/out.r${rstnum}.txt" 2> "$RUNDIR/err.r${rstnum}.txt"
+    else
+        srun $EXE -r $RSTINPUT -t 47:30:00 $extra_params2  output1/file_number=0 output5/file_number=0 1> "$RUNDIR/out.r${rstnum}.txt" 2> "$RUNDIR/err.r${rstnum}.txt"
+    fi
 fi
 
 EXITCODE=$?
