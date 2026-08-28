@@ -99,7 +99,7 @@ SCRIPT=R8_8pc_${physics}.slurm
 #EXE=${prob}_${physics}_${CC}$debug_option.exe
 EXE=tigris_crmhd_duale.exe
 INPUT=athinput.$prob
-r_return=100
+r_return=200
 t_return=2.5
 RUNDIR=/scratch/gpfs/$USER/$prob/R8_${physics}-8pc-b$beta-mhdbc_$MHDBC-crbc_$CRBC-fgas_$fgas-r$r_return-t$t_return-$CC
 
@@ -163,24 +163,23 @@ echo "EXITCODE = $EXITCODE"
 
 set +o pipefail
 
-#if [[ $EXITCODE -eq 2 ]]; then
-#    echo "Resubmitting"
-#    sbatch $SCRIPT $CC -r $MHDBC $beta $fgas
-#fi
-
-# make quick snapshots
-# cd $RUNDIR
-# module purge; module load anaconda3/2024.6 openmpi/gcc/4.1.6; conda activate pyathena-lem
-
-# PYTHONDIR=$HOME/pyathena_master
-# export PYTHONPATH="$PYTHONDIR:$PYTHONPATH"
-# pythonscript=$PYTHONDIR/pyathena/tigresspp/do_tasks.py
-# srun python -m mpi4py $pythonscript -b `pwd`
+if [[ $EXITCODE -eq 2 ]]; then
+    echo "Resubmitting"
+    sbatch $SCRIPT $CC -r $MHDBC $beta $fgas
+fi
 
 cd $RUNDIR
-module purge; module load anaconda3/2024.6 openmpi/gcc/4.1.6; conda activate pyath
+module purge; module load anaconda3/2020.11; module load intel/2021.1.2; module load intel-mpi/intel/2021.1.1;module load hdf5/intel-2021.1/intel-mpi/1.10.6
+conda activate pyath
 
 PYTHONDIR=$HOME/analysis/tigris_analysis/pyathena
 export PYTHONPATH="$PYTHONDIR:$PYTHONPATH"
 pythonscript=$PYTHONDIR/pyathena/tigresspp/plot_slices.py
+echo $pythonscript
+
+rm $RUNDIR/allslc.y/*
+rm $RUNDIR/allslc.z/*
+rm $RUNDIR/prj.y/*
+rm $RUNDIR/prj.z/*
 srun python -m mpi4py $pythonscript `pwd`
+
