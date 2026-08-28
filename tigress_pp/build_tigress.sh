@@ -98,8 +98,8 @@ if [ "$FLUX" == "lhll" ]; then
     PHYSICS="${PHYSICS}_lhll"
 fi
 
-EXE="${CURDIR}/${MACHINE}/${SRC}_${PHYSICS}${DEBUG_OPTION}-dev.exe"
-#EXE="${CURDIR}/${MACHINE}/${SRC}_${PHYSICS}${DEBUG_OPTION}.exe"
+#EXE="${CURDIR}/${MACHINE}/${SRC}_${PHYSICS}${DEBUG_OPTION}-dev.exe"
+EXE="${CURDIR}/${MACHINE}/${SRC}_${PHYSICS}${DEBUG_OPTION}.exe"
 
 
 cd "$BUILDDIR"
