@@ -3,6 +3,8 @@
 #SBATCH --account=eost        # account (mandatory for tiger3)
 #SBATCH -N 6                  # node count
 #SBATCH -n 512                # node count
+##SBATCH -N 11                  # node count
+##SBATCH -n 1024                # node count
 ##SBATCH --time=00:30:00       # total run time limit (HH:MM:SS)
 #SBATCH --time=48:00:00       # total run time limit (HH:MM:SS)
 #SBATCH --exclusive           # run on exclusive nodes 
@@ -56,7 +58,7 @@ fi
 # check if the fourth argument is provided
 if [ -z "$4" ]; then
     echo $usage
-    beta=1
+    beta=10
 else
     beta=$4
 fi
@@ -82,10 +84,10 @@ SCRIPT=R16_8pc_${physics}.slurm
 
 # Define executable and input files
 EXE=tigris_mhd_duale.exe
-INPUT=athinput.$prob
-r_return=100
+INPUT=athinput.mhd_rst
+r_return=200
 t_return=2.5
-RUNDIR=/scratch/gpfs/$USER/$prob/R16_${physics}-8pc-b$beta-mhdbc_$MHDBC-fgas_$fgas-$CC
+RUNDIR=/scratch/gpfs/$USER/$prob/8kpc_R16_${physics}-8pc-b$beta-mhdbc_$MHDBC-fgas_$fgas-r200-$CC
 
 # Define table directories and files
 TBLDIR="$SRCDIR/inputs/tables"
@@ -96,10 +98,12 @@ lowres_bigbox="mesh/nx1=128 mesh/nx2=128 mesh/nx3=768 mesh/x1min=-1024 mesh/x1ma
 lowres_tallbox="mesh/nx3=1024 mesh/x3min=-8192 mesh/x3max=8192 meshblock/nx1=16 meshblock/nx2=16"
 lowres_normal="meshblock/nx1=16 meshblock/nx2=16 meshblock/nx3=16 mesh/nx3=512 mesh/x3min=-4096 mesh/x3max=4096"
 medres_normal="mesh/nx1=128 mesh/nx2=128 mesh/nx3=1024 mesh/x3min=-4096 mesh/x3max=4096"
+medres_large="mesh/nx1=256 mesh/nx2=256 mesh/nx3=1024 mesh/x1min=-1024 mesh/x1max=1024 mesh/x2min=-1024 mesh/x2max=1024 mesh/x3min=-4096 mesh/x3max=4096 meshblock/nx1=64 meshblock/nx2=64"
+medres_largetall="mesh/nx1=256 mesh/nx2=256 mesh/nx3=2048 mesh/x1min=-1024 mesh/x1max=1024 mesh/x2min=-1024 mesh/x2max=1024 mesh/x3min=-8192 mesh/x3max=8192 meshblock/nx1=64 meshblock/nx2=64 meshblock/nx3=32"
 
-params="job/problem_id=$PID time/tlim=1000 $medres_normal cooling/coolftn_file=$COOL_TBL feedback/pop_synth_file=$POPSYNTH_TBL hydro/dfloor=1.e-6 hydro/pfloor=1.e-6"
+params="job/problem_id=$PID time/tlim=1500 $medres_largetall cooling/coolftn_file=$COOL_TBL feedback/pop_synth_file=$POPSYNTH_TBL hydro/dfloor=1.e-6 hydro/pfloor=1.e-6"
 shear_periodic="mesh/ix1_bc=shear_periodic mesh/ox1_bc=shear_periodic " #hydro/fofc_shear=true"
-extra_params="perturbation/rseed=1 particle1/fgas=$fgas particle1/r_return=$r_return particle1/t_return=$t_return gravity/solve_grav_hyperbolic_dt=false mesh/mhd_outflow_bc=$MHDBC problem/beta0=$beta feedback/fbinary=0.7 output2/dt=5 output3/dt=5 $shear_periodic"
+extra_params="perturbation/rseed=1 particle1/fgas=$fgas particle1/r_return=$r_return particle1/t_return=$t_return gravity/solve_grav_hyperbolic_dt=false mesh/mhd_outflow_bc=$MHDBC problem/beta0=$beta feedback/fbinary=0.7 output2/dt=10 output3/dt=10 $shear_periodic"
 
 R16_params="orbital_advection/Omega0=0.015 problem/Sigma_gas=5 problem/Sigma_star=5 problem/Sigma_SFR0=1e-4 problem/rho_dm=0.002 problem/z_star=500 problem/R0=16"
 
@@ -126,16 +130,25 @@ echo $params $extra_params
 # Enable pipefail option for better error handling
 set -o pipefail
 
+# Copy in Restart file for init
+RST_ORIGIN=/scratch/gpfs/$USER/$prob/8kpc_R16_mhd_duale-16pc-b$beta-mhdbc_$MHDBC-fgas_$fgas-$CC
+#INIT_RST=TIGRESS.00021.rst
+INIT_RST=512_8pc_TIGRESS.00021.rst
+echo $RST_ORIGIN
+
 # Define the restart input file
 RSTINPUT=$PID.final.rst
 if [ ! -f $RSTINPUT ]; then
     echo "Starting fresh"
     cp $0 ./$SCRIPT
     cp ${SCRIPTDIR}/$EXE .
+    cp $RST_ORIGIN/$INIT_RST .
     cp ${SCRIPTDIR}/../$INPUT .
     cp $TBLDIR/$COOL_TBL .
     cp $TBLDIR/$POPSYNTH_TBL .
-    srun $EXE -i $INPUT -t 47:30:00 $params $extra_params $R16_params 1> "$RUNDIR/out.txt" 2> "$RUNDIR/err.txt"
+    srun $EXE -r $INIT_RST -t 47:30:00 1> "$RUNDIR/out.txt" 2> "$RUNDIR/err.txt"
+    #srun $EXE -r $INIT_RST -i $INPUT -t 47:30:00 $R16_params $params $extra_params 1> "$RUNDIR/out.txt" 2> "$RUNDIR/err.txt"
+    #srun $EXE -r $INIT_RST -t 47:30:00 "restart/strict_restart=0" $params $extra_params $R16_params 1> "$RUNDIR/out.txt" 2> "$RUNDIR/err.txt"
 else
     echo "Restarting"
     cp $0 ./$SCRIPT
@@ -153,19 +166,17 @@ set +o pipefail
 #    sbatch $SCRIPT $CC -r $MHDBC $beta $fgas
 #fi
 
-# make quick snapshots
-# cd $RUNDIR
-# module purge; module load anaconda3/2024.6 openmpi/gcc/4.1.6; conda activate pyathena-lem
-
-# PYTHONDIR=$HOME/pyathena_master
-# export PYTHONPATH="$PYTHONDIR:$PYTHONPATH"
-# pythonscript=$PYTHONDIR/pyathena/tigresspp/do_tasks.py
-# srun python -m mpi4py $pythonscript -b `pwd`
-
 cd $RUNDIR
-module purge; module load anaconda3/2024.6 openmpi/gcc/4.1.6; conda activate pyath
+module purge; module load anaconda3/2020.11; module load intel/2021.1.2; module load intel-mpi/intel/2021.1.1;module load hdf5/intel-2021.1/intel-mpi/1.10.6
+conda activate pyath
 
 PYTHONDIR=$HOME/analysis/tigris_analysis/pyathena
 export PYTHONPATH="$PYTHONDIR:$PYTHONPATH"
 pythonscript=$PYTHONDIR/pyathena/tigresspp/plot_slices.py
+echo $pythonscript
+
+rm $RUNDIR/allslc.y/*
+rm $RUNDIR/allslc.z/*
+rm $RUNDIR/prj.y/*
+rm $RUNDIR/prj.z/*
 srun python -m mpi4py $pythonscript `pwd`

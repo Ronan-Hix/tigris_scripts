@@ -1,8 +1,8 @@
 #!/bin/bash
-#SBATCH --job-name=duale_fgas-mhd # create a short name for your job
+#SBATCH --job-name=R8-mhd # create a short name for your job
 #SBATCH --account=eost        # account (mandatory for tiger3)
-#SBATCH -N 6                  # node count
-#SBATCH -n 512                # node count
+#SBATCH -N 8                  # node count
+#SBATCH -n 768                # node count
 ##SBATCH --time=00:30:00       # total run time limit (HH:MM:SS)
 #SBATCH --time=48:00:00       # total run time limit (HH:MM:SS)
 #SBATCH --exclusive           # run on exclusive nodes 
@@ -83,9 +83,9 @@ SCRIPT=R8_8pc_${physics}.slurm
 # Define executable and input files
 EXE=tigris_mhd_duale.exe
 INPUT=athinput.$prob
-r_return=100
+r_return=200
 t_return=2.5
-RUNDIR=/scratch/gpfs/$USER/$prob/R8_${physics}-8pc-b$beta-mhdbc_$MHDBC-fgas_$fgas-$CC
+RUNDIR=/scratch/gpfs/$USER/$prob/R8_${physics}-8pc-b$beta-mhdbc_$MHDBC-fgas_$fgas-r200-$CC
 
 # Define table directories and files
 TBLDIR="$SRCDIR/inputs/tables"
@@ -96,8 +96,9 @@ lowres_bigbox="mesh/nx1=128 mesh/nx2=128 mesh/nx3=768 mesh/x1min=-1024 mesh/x1ma
 lowres_tallbox="mesh/nx3=1024 mesh/x3min=-8192 mesh/x3max=8192 meshblock/nx1=16 meshblock/nx2=16"
 lowres_normal="meshblock/nx1=16 meshblock/nx2=16 meshblock/nx3=16 mesh/nx3=512 mesh/x3min=-4096 mesh/x3max=4096"
 medres_normal="mesh/nx1=128 mesh/nx2=128 mesh/nx3=1024 mesh/x3min=-4096 mesh/x3max=4096"
+medres_midtallbox="mesh/nx1=128 mesh/nx2=128 mesh/nx3=1536 mesh/x3min=-6144 mesh/x3max=6144"
 
-params="job/problem_id=$PID time/tlim=500 $medres_normal cooling/coolftn_file=$COOL_TBL feedback/pop_synth_file=$POPSYNTH_TBL"
+params="job/problem_id=$PID time/tlim=500 $medres_midtallbox cooling/coolftn_file=$COOL_TBL feedback/pop_synth_file=$POPSYNTH_TBL"
 shear_periodic="mesh/ix1_bc=shear_periodic mesh/ox1_bc=shear_periodic " #hydro/fofc_shear=true"
 extra_params="perturbation/rseed=1 particle1/fgas=$fgas particle1/r_return=$r_return particle1/t_return=$t_return gravity/solve_grav_hyperbolic_dt=false mesh/mhd_outflow_bc=$MHDBC problem/beta0=$beta feedback/fbinary=0.7 output2/dt=1 output3/dt=1 $shear_periodic"
 
@@ -153,19 +154,17 @@ set +o pipefail
 #    sbatch $SCRIPT $CC -r $MHDBC $beta $fgas
 #fi
 
-# make quick snapshots
-# cd $RUNDIR
-# module purge; module load anaconda3/2024.6 openmpi/gcc/4.1.6; conda activate pyathena-lem
-
-# PYTHONDIR=$HOME/pyathena_master
-# export PYTHONPATH="$PYTHONDIR:$PYTHONPATH"
-# pythonscript=$PYTHONDIR/pyathena/tigresspp/do_tasks.py
-# srun python -m mpi4py $pythonscript -b `pwd`
-
 cd $RUNDIR
-module purge; module load anaconda3/2024.6 openmpi/gcc/4.1.6; conda activate pyath
+module purge; module load anaconda3/2020.11; module load intel/2021.1.2; module load intel-mpi/intel/2021.1.1;module load hdf5/intel-2021.1/intel-mpi/1.10.6
+conda activate pyath
 
 PYTHONDIR=$HOME/analysis/tigris_analysis/pyathena
 export PYTHONPATH="$PYTHONDIR:$PYTHONPATH"
 pythonscript=$PYTHONDIR/pyathena/tigresspp/plot_slices.py
+echo $pythonscript
+
+rm $RUNDIR/allslc.y/*
+rm $RUNDIR/allslc.z/*
+rm $RUNDIR/prj.y/*
+rm $RUNDIR/prj.z/*
 srun python -m mpi4py $pythonscript `pwd`
