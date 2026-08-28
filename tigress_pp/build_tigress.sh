@@ -53,10 +53,18 @@ elif [ "$MACHINE" == "anvil" ]; then
     HDF5DIR="$RCAC_HDF5_ROOT"
     CFLAG="-fopenmp-simd -fwhole-program -flto=auto -ffast-math -march=znver3 -fprefetch-loop-arrays"
     CFLAG_OPTIONS="--cflag=${CFLAG}"
+elif [ "$MACHINE" == "leonardo" ]; then
+    module purge
+    module load python intel-oneapi-compilers/2024.1.0 intel-oneapi-mkl/2024.0.0--intel-oneapi-mpi--2021.12.1 hdf5/1.14.3--intel-oneapi-mpi--2021.12.1--oneapi--2024.1.0
+    export I_MPI_CXX=icpx
+    CC="icpx"
+    CFLAG_OPTIONS="--cxx=$CC --cflag='-I$HOME/local/fftw/include' --fftw_path=$HOME/local/fftw --lib_path=$HOME/local/fftw/lib --lib=fftw3"
 else
     module purge
     CC="g++"
 fi
+
+module list
 
 # Physics options
 if [ "$PHYSICS" == "hydro" ]; then
@@ -98,8 +106,8 @@ if [ "$FLUX" == "lhll" ]; then
     PHYSICS="${PHYSICS}_lhll"
 fi
 
-EXE="${CURDIR}/${MACHINE}/${SRC}_${PHYSICS}${DEBUG_OPTION}-dev.exe"
-#EXE="${CURDIR}/${MACHINE}/${SRC}_${PHYSICS}${DEBUG_OPTION}.exe"
+#EXE="${CURDIR}/${MACHINE}/${SRC}_${PHYSICS}${DEBUG_OPTION}-dev.exe"
+EXE="${CURDIR}/${MACHINE}/${SRC}_${PHYSICS}${DEBUG_OPTION}.exe"
 
 
 cd "$BUILDDIR"
